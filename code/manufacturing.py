@@ -34,6 +34,15 @@ MATERIALS = {
     "Aluminium alloy": Material(130, 2700, 900, 660, 3.97e5, 9.49e6),
     "Titanium": Material(19, 4510, 519, 1668, 4.37e5, 9.0e6),
 }
+# Optical constants n and k for four lasers, from refractiveindex.info (CC0), https://github.com/polyanskiy/refractiveindex.info-database
+# Iron and copper: Querry 1985. Aluminium and titanium: Rakic et al. 1998, Brendel-Bormann model.
+LASERS = {"Blue diode, 0.45 µm": 0.45, "Green, 0.515 µm": 0.515, "Fibre, 1.07 µm": 1.07, "CO2, 10.6 µm": 10.6}
+OPTICAL = {
+    "Iron and steel": ((1.736, 2.906), (2.059, 3.102), (2.927, 4.377), (5.528, 30.891)),
+    "Aluminium": ((0.617, 5.303), (0.841, 6.028), (1.379, 10.058), (23.791, 87.009)),
+    "Titanium": ((1.408, 2.998), (1.766, 3.008), (3.102, 3.928), (7.601, 18.982)),
+    "Copper": ((1.167, 2.042), (1.059, 2.240), (0.468, 6.469), (7.938, 61.880)),
+}
 MATERIAL = Field("material", "Material", default="Mild steel", choices=tuple(MATERIALS), kind="choice")
 
 
@@ -90,6 +99,46 @@ def focus_free(wavelength_um, m2, focal_mm, beam_mm):
 def cutting_speed(power, absorb, kerf, thickness, m: Material, vapour, t0=20.0):
     """Lumped heat balance, SI units, m/s."""
     return absorb * power / (kerf * thickness * m.rho * (m.cp * (m.tm - t0) + m.lf + vapour * m.lv))
+
+
+def absorbed(n, k, angle, light="Mixed"):
+    """Part of the light that a clean, flat and thick metal takes (Fresnel). angle in degrees from the vertical."""
+    index, c = complex(n, k), math.cos(math.radians(angle))
+    inside = np.sqrt(1 - (math.sin(math.radians(angle)) / index)**2)
+    s = 1 - abs((c - index * inside) / (c + index * inside))**2
+    p = 1 - abs((index * c - inside) / (index * c + inside))**2
+    return float({"P, in the plane": p, "S, across the plane": s}.get(light, (s + p) / 2))
+
+
+def light_taken(metal, laser, angle, light, power):
+    i = list(LASERS).index(laser)
+    n, k = OPTICAL[metal][i]
+    a = absorbed(n, k, angle, light)
+    everything = {name: absorbed(*OPTICAL[metal][j], angle, light) for j, name in enumerate(LASERS)}
+    best = max(everything, key=everything.get)
+    depth = LASERS[laser] * 1e3 / (4 * math.pi * k)
+    r = Result(data={"a": a, "all": everything})
+    r.step("Optical constants", "n + i·k at this wavelength", f"{n:g} + {k:g}i")
+    r.step("Light that comes back", "R, from the Fresnel equations", 100 * (1 - a), "%")
+    r.step("Light that the metal takes", "A = 1 − R", 100 * a, "%")
+    r.step("Power in the metal", "A·P", a * power, "W")
+    r.step("Power that comes back", "R·P", (1 - a) * power, "W")
+    r.step("The light goes this deep", "δ = λ / (4π·k)", depth, "nm")
+    r.step("Best laser for this metal", "largest A of the four", f"{best.split(',')[0]}, {100 * everything[best]:.0f} %")
+    r.check("Not a mirror", a >= 0.1, f"the metal takes {100 * a:.1f} % of the light; below 10 % the reflected light can also damage the machine")
+    r.notes.append("Clean, flat, thick metal at room temperature. Oxide, rough surfaces, melting and a keyhole take much more light, so a real cut starts badly and then becomes better.")
+
+    def plot(fig):
+        ax = fig.add_subplot()
+        x = np.linspace(0, 89, 200)
+        for (name, _), (nn, kk), color in zip(LASERS.items(), OPTICAL[metal], ("#3b5bdb", "#2f9e44", RED, INK)):
+            ax.plot(x, [100 * absorbed(nn, kk, v, light) for v in x], color=color, lw=3 if name == laser else 1.3, label=name)
+        ax.scatter([angle], [100 * a], color=INK, zorder=4)
+        ax.set(xlabel="Angle from the vertical [deg]", ylabel="Light taken [%]", ylim=(0, None), title=metal)
+        ax.legend()
+        ax.grid(alpha=0.25)
+    r.plot = plot
+    return r
 
 
 def laser_cutting(material, delivery, power, absorb, thickness, vapour, wavelength, m2, beam, fibre, collimator, focal, length):
@@ -233,6 +282,10 @@ CALCULATORS = [
                 F("fibre", "Fibre diameter", "µm", 100, above=0), F("collimator", "Collimator focal length", "mm", 60, above=0),
                 F("focal", "Focusing lens focal length", "mm", 125, above=0), F("length", "Cut length", "m", 10, minimum=0)),
                laser_cutting, "Lumped heat capacity model; Steen and Mazumder, Laser Material Processing."),
+    Calculator("Light the metal takes", "Laser", "Which laser fits which metal? See how much light goes in and how much comes back.",
+               (F("metal", "Metal", default="Copper", choices=tuple(OPTICAL), kind="choice"), F("laser", "Laser", default="Fibre, 1.07 µm", choices=tuple(LASERS), kind="choice"),
+                F("angle", "Angle from the vertical", "deg", 0, minimum=0, maximum=89), F("light", "Polarisation", default="Mixed", choices=("Mixed", "P, in the plane", "S, across the plane"), kind="choice"),
+                F("power", "Laser power", "W", 2000, above=0)), light_taken, "Fresnel equations; optical constants from refractiveindex.info (CC0)."),
     Calculator("Moving heat source", "Laser", "Melt pool size and temperature map of a conduction weld.",
                (MATERIAL, F("power", "Source power", "W", 1500, above=0), F("absorb", "Absorption", "%", 40, above=0, maximum=100),
                 F("speed", "Travel speed", "mm/s", 10, above=0), F("t0", "Preheat temperature", "°C", 25), F("thickness", "Plate thickness", "mm", 10, above=0)),

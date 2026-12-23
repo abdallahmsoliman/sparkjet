@@ -79,3 +79,24 @@ def test_waterjet_matches_worked_examples():
     pure = calc.run(pressure=300, orifice=0.25, abrasive=0).data
     assert pure["power"] / 1e3 == pytest.approx(9.25, abs=0.05)
     assert pure["v"] == pure["vj"]
+
+
+def test_light_straight_down_matches_the_short_formula():
+    for metal, rows in mf.OPTICAL.items():
+        for n, k in rows:
+            short = 4 * n / ((n + 1)**2 + k**2)
+            for light in ("Mixed", "P, in the plane", "S, across the plane"):
+                assert mf.absorbed(n, k, 0, light) == pytest.approx(short, rel=1e-9)
+
+
+def test_copper_is_a_mirror_for_a_fibre_laser_but_not_for_blue_light():
+    calc = CALCS["Light the metal takes"]
+    fibre, blue = calc.run(), calc.run(laser="Blue diode, 0.45 µm")
+    assert fibre.data["a"] < 0.06 < 0.4 < blue.data["a"] and not fibre.checks[0].ok and blue.checks[0].ok
+    assert calc.run(metal="Iron and steel").data["a"] > 5 * calc.run(metal="Iron and steel", laser="CO2, 10.6 µm").data["a"]
+
+
+def test_flat_light_in_the_plane_goes_in_better():
+    n, k = mf.OPTICAL["Iron and steel"][3]
+    assert mf.absorbed(n, k, 85, "P, in the plane") > 5 * mf.absorbed(n, k, 0) > mf.absorbed(n, k, 85, "S, across the plane")
+    assert all(0 < mf.absorbed(n, k, a) < 1 for a in range(0, 90, 5))

@@ -81,6 +81,44 @@ Compare beam deliveries and estimate the fastest possible melt-and-blow cut.
 
 Reference: Lumped heat capacity model; Steen and Mazumder, Laser Material Processing.
 
+## Light the metal takes
+
+![Light the metal takes](light-the-metal-takes.png)
+
+Which laser fits which metal? See how much light goes in and how much comes back.
+
+### Inputs
+
+| Input | Value |
+|---|---|
+| Metal | Copper  |
+| Laser | Fibre, 1.07 µm  |
+| Angle from the vertical | 0 deg |
+| Polarisation | Mixed  |
+| Laser power | 2000 W |
+
+### Calculation
+
+| Quantity | Formula | Result |
+|---|---|---|
+| Optical constants | n + i·k at this wavelength | 0.468 + 6.469i |
+| Light that comes back | R, from the Fresnel equations | 95.746 % |
+| Light that the metal takes | A = 1 − R | 4.2543 % |
+| Power in the metal | A·P | 85.085 W |
+| Power that comes back | R·P | 1914.9 W |
+| The light goes this deep | δ = λ / (4π·k) | 13.162 nm |
+| Best laser for this metal | largest A of the four | Blue diode, 53 % |
+
+### Checks
+
+- **FAIL** Not a mirror: the metal takes 4.3 % of the light; below 10 % the reflected light can also damage the machine
+
+### Assumptions and notes
+
+- Clean, flat, thick metal at room temperature. Oxide, rough surfaces, melting and a keyhole take much more light, so a real cut starts badly and then becomes better.
+
+Reference: Fresnel equations; optical constants from refractiveindex.info (CC0).
+
 ## Moving heat source
 
 ![Moving heat source](moving-heat-source.png)

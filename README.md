@@ -4,7 +4,7 @@
 
 **For engineers who cut metal with lasers, sparks or water.**
 
-![The home screen of SparkJet with its five tools](assets/home.png)
+![The home screen of SparkJet with its six tools](assets/home.png)
 
 **Status:** Working software.
 
@@ -18,6 +18,7 @@ See how fast you can cut and how hot the metal gets, before you waste any. Spark
 
 - See how a laser heats and cools the metal
 - Estimate the cutting speed
+- See which laser fits which metal
 - See the melted zone around a moving laser
 - Estimate how fast EDM removes metal
 - Estimate the speed and power of a waterjet
@@ -41,13 +42,23 @@ python app.py
 |---|---|
 | [Laser surface heating](assets/worked-examples.md#laser-surface-heating) | How long must the beam stay on to reach a hardening temperature? |
 | [Laser cutting](assets/worked-examples.md#laser-cutting) | Compare beam deliveries and estimate the fastest possible melt-and-blow cut. |
+| [Light the metal takes](assets/worked-examples.md#light-the-metal-takes) | Which laser fits which metal? See how much light goes in and how much comes back. |
 | [Moving heat source](assets/worked-examples.md#moving-heat-source) | Melt pool size and temperature map of a conduction weld. |
 | [EDM removal rate](assets/worked-examples.md#edm-removal-rate) | Pulse energy, removal rate and time for die-sinking EDM. |
 | [Abrasive waterjet](assets/worked-examples.md#abrasive-waterjet) | Jet speed, water flow, pump power and abrasive use. |
 
+## Built on
+
+This project stands on open source work. Thank you to the people who made it.
+
+- [refractiveindex.info database](https://github.com/polyanskiy/refractiveindex.info-database) (CC0): how iron, aluminium, titanium and copper take the light of four lasers.
+- [SciPy](https://github.com/scipy/scipy) (BSD licence): the numbers. [Matplotlib](https://github.com/matplotlib/matplotlib) draws the pictures.
+
+The idea, the design and the rest of the code are mine.
+
 ## How I checked it
 
-15 automatic tests pass. Several compare the app with solved examples from a manufacturing course.
+19 automatic tests pass. Several compare the app with solved examples from a manufacturing course.
 
 To run the tests yourself:
 
@@ -57,7 +68,7 @@ pytest
 
 ## What is missing
 
-The metal is treated as if its properties never change with heat. The cutting speed is the best possible case, so a real machine will be slower.
+The metal is treated as if its properties never change with heat. The light table is for clean, cold metal. The cutting speed is the best possible case, so a real machine will be slower.
 
 This is a learning tool. Do not use it as the only check of a real structure or machine.
 
@@ -69,6 +80,7 @@ This is a learning tool. Do not use it as the only check of a real structure or 
 - Laser heating uses the half-space solution for a constant surface flux, including cooling after switch-off.
 - Cutting speed comes from an energy balance on the kerf, with fibre or free-beam focusing.
 - The moving heat source uses the Rosenthal solution and finds the melting isotherm numerically.
+- The light that a metal takes comes from the Fresnel equations with measured optical constants.
 - EDM and waterjet use energy and momentum balances.
 
 ### Tests in detail
@@ -83,7 +95,7 @@ Constant material properties. Cutting speed is an upper bound because conduction
 
 | Path | Contents |
 |---|---|
-| `code/manufacturing.py` | the five process models |
+| `code/manufacturing.py` | the six process models |
 | `code/calcsheet/` | shared inputs, checks, reports and window |
 | `code/tests/` | tests |
 | `assets/` | screenshots and worked examples |
