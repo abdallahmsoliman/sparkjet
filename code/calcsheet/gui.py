@@ -10,7 +10,7 @@ matplotlib.use("QtAgg")
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .core import Calculator, InputError, to_markdown
+from .language import Language, tr, tr_figure
 
 STYLE = """
 * { font-family: 'Segoe UI'; font-size: 10pt; color: #17242d; }
@@ -52,6 +53,7 @@ def thumbnail(calc: Calculator, width: int, height: int) -> QPixmap:
     result = calc.run(**{f.key: f.default for f in calc.fields})
     if result.plot:
         result.plot(figure)
+        tr_figure(figure)
     canvas.draw()
     w, h = canvas.get_width_height()
     picture = QPixmap.fromImage(QImage(bytes(canvas.buffer_rgba()), w, h, QImage.Format_RGBA8888))
@@ -61,22 +63,28 @@ def thumbnail(calc: Calculator, width: int, height: int) -> QPixmap:
 class Home(QScrollArea):
     """The first screen: every tool with a small picture. The pictures are drawn one by one."""
 
-    def __init__(self, title: str, tagline: str, calculators: list[Calculator], open_tool):
+    def __init__(self, title: str, tagline: str, calculators: list[Calculator], open_tool, change_language):
         super().__init__(widgetResizable=True)
         self.calculators, self.buttons = calculators, []
         page = QWidget(objectName="panel")
         column = QVBoxLayout(page)
         column.setContentsMargins(40, 32, 40, 32)
         column.setSpacing(6)
-        column.addWidget(QLabel(title, objectName="app"))
-        column.addWidget(QLabel(tagline, objectName="tagline"))
+        top = QHBoxLayout()
+        top.addWidget(QLabel(title, objectName="app"))
+        top.addStretch(1)
+        self.language = QPushButton("English" if Language.arabic else "العربية")
+        self.language.clicked.connect(change_language)
+        top.addWidget(self.language)
+        column.addLayout(top)
+        column.addWidget(QLabel(tr(tagline), objectName="tagline"))
         column.addSpacing(18)
         grid = QGridLayout()
         grid.setSpacing(16)
         columns = 2 if len(calculators) == 2 else 3 if len(calculators) <= 9 else 5
         self.size_ = QSize(*{2: (430, 270), 3: (290, 185), 5: (150, 96)}[columns])
         for index, calc in enumerate(calculators):
-            button = QToolButton(text=calc.name, toolTip=calc.summary, toolButtonStyle=Qt.ToolButtonTextUnderIcon)
+            button = QToolButton(text=tr(calc.name), toolTip=tr(calc.summary), toolButtonStyle=Qt.ToolButtonTextUnderIcon)
             button.setIconSize(self.size_)
             button.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
             button.setFixedHeight(self.size_.height() + 52)
@@ -105,23 +113,34 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(title)
         self.resize(1320, 840)
+        self.start = (title, calculators, tagline)
         self.setStyleSheet(STYLE.replace("#0d6e8c", accent).replace("#0a5a73", accent).replace("#17323f", side).replace("#2b5668", accent))
+        self.timer = QTimer(self, singleShot=True, interval=350)
+        self.timer.timeout.connect(self.solve)
+        self.build()
+
+    def change_language(self) -> None:
+        Language.arabic = not Language.arabic
+        QSettings("Abdallah Soliman", "calcsheet").setValue("language", "ar" if Language.arabic else "en")
+        self.build()
+
+    def build(self) -> None:
+        title, calculators, tagline = self.start
+        QApplication.instance().setLayoutDirection(Qt.RightToLeft if Language.arabic else Qt.LeftToRight)
         self.calculators = calculators
         self.calc: Calculator | None = None
         self.result = None
         self.widgets: dict[str, QWidget] = {}
-        self.timer = QTimer(self, singleShot=True, interval=350)
-        self.timer.timeout.connect(self.solve)
 
         self.tree = QTreeWidget(headerHidden=True)
         self.tree.setMinimumWidth(235)
-        self.home_item = QTreeWidgetItem(self.tree, ["Home"])
+        self.home_item = QTreeWidgetItem(self.tree, [tr("Home")])
         groups: dict[str, QTreeWidgetItem] = {}
         for index, calc in enumerate(calculators):
             if calc.group not in groups:
-                groups[calc.group] = QTreeWidgetItem(self.tree, [calc.group])
+                groups[calc.group] = QTreeWidgetItem(self.tree, [tr(calc.group)])
                 groups[calc.group].setFlags(Qt.ItemIsEnabled)
-            QTreeWidgetItem(groups[calc.group], [calc.name]).setData(0, Qt.UserRole, index)
+            QTreeWidgetItem(groups[calc.group], [tr(calc.name)]).setData(0, Qt.UserRole, index)
         self.tree.expandAll()
         self.tree.currentItemChanged.connect(self._picked)
 
@@ -130,7 +149,7 @@ class MainWindow(QMainWindow):
             label.setObjectName(name)
             label.setWordWrap(True)
         self.form_scroll = QScrollArea(widgetResizable=True)
-        export = QPushButton("Export report")
+        export = QPushButton(tr("Export report"))
         export.clicked.connect(self.export)
         middle = QWidget(objectName="panel")
         column = QVBoxLayout(middle)
@@ -151,7 +170,7 @@ class MainWindow(QMainWindow):
         tool.addWidget(middle)
         tool.addWidget(right)
         tool.setSizes([380, 700])
-        self.home = Home(title, tagline, calculators, self.select)
+        self.home = Home(title, tagline, calculators, self.select, self.change_language)
         self.pages = QStackedWidget()
         self.pages.addWidget(self.home)
         self.pages.addWidget(tool)
@@ -184,8 +203,8 @@ class MainWindow(QMainWindow):
 
     def show_calculator(self, calc: Calculator) -> None:
         self.calc = calc
-        self.title.setText(calc.name)
-        self.summary.setText(calc.summary)
+        self.title.setText(tr(calc.name))
+        self.summary.setText(tr(calc.summary))
         self.widgets = {}
         page = QWidget(objectName="panel")
         form = QFormLayout(page)
@@ -193,24 +212,26 @@ class MainWindow(QMainWindow):
         for f in calc.fields:
             if f.kind == "choice":
                 widget = QComboBox()
-                widget.addItems(f.choices)
-                widget.setCurrentText(f.default)
+                for choice in f.choices:
+                    widget.addItem(tr(choice), choice)
+                widget.setCurrentIndex(f.choices.index(f.default))
                 widget.currentTextChanged.connect(lambda _: self.timer.start())
             elif f.kind == "text":
                 widget = QPlainTextEdit(str(f.default).strip())
+                widget.setLayoutDirection(Qt.LeftToRight)
                 widget.setMinimumHeight(210)
                 widget.textChanged.connect(self.timer.start)
             else:
                 widget = QLineEdit(f"{f.default:g}")
                 widget.textChanged.connect(lambda _: self.timer.start())
-            widget.setAccessibleName(f.label)
+            widget.setAccessibleName(tr(f.label))
             self.widgets[f.key] = widget
-            form.addRow(f"{f.label} [{f.unit}]" if f.unit else f.label, widget)
+            form.addRow(f"{tr(f.label)} [{f.unit}]" if f.unit else tr(f.label), widget)
         self.form_scroll.setWidget(page)
         self.solve()
 
     def raw(self) -> dict:
-        read = {QComboBox: lambda w: w.currentText(), QPlainTextEdit: lambda w: w.toPlainText(),
+        read = {QComboBox: lambda w: w.currentData(), QPlainTextEdit: lambda w: w.toPlainText(),
                 QLineEdit: lambda w: w.text()}
         return {key: read[type(w)](w) for key, w in self.widgets.items()}
 
@@ -222,34 +243,35 @@ class MainWindow(QMainWindow):
             self.result = self.calc.run(**self.raw())
         except (InputError, ZeroDivisionError, OverflowError) as exc:
             message = str(exc) if isinstance(exc, InputError) else "These inputs have no finite solution."
-            self.error.setText(message)
-            self.output.setHtml("<p>Correct the input named on the left to see results.</p>")
+            self.error.setText(tr(message))
+            self.output.setHtml(f"<p>{tr('Correct the input named on the left to see results.')}</p>")
             self.canvas.draw_idle()
             return
         self.error.clear()
         if self.result.plot:
             self.result.plot(self.figure)
+            tr_figure(self.figure)
         else:
-            self.figure.text(0.5, 0.5, "This calculation has no diagram.", ha="center", color="#4a5d68")
+            self.figure.text(0.5, 0.5, tr("This calculation has no diagram."), ha="center", color="#4a5d68")
         self.canvas.draw_idle()
         self.output.setHtml(self._html())
 
     def _html(self) -> str:
-        esc = html.escape
-        parts = []
+        esc, side = html.escape, "left" if Language.arabic else "right"
+        parts = ['<div dir="rtl">' if Language.arabic else "<div>"]
         for c in self.result.checks:
             color, word = ("#176b45", "PASS") if c.ok else ("#a32313", "FAIL")
-            parts.append(f"<p><b style='color:{color}'>{word}</b> &nbsp;<b>{esc(c.name)}</b>: {esc(c.detail)}</p>")
+            parts.append(f"<p><b style='color:{color}'>{tr(word)}</b> &nbsp;<b>{esc(tr(c.name))}</b>: {esc(tr(c.detail))}</p>")
         parts.append("<table width='100%' cellpadding='6' cellspacing='0'>")
         for i, s in enumerate(self.result.steps):
             shade = "#f3f6f7" if i % 2 == 0 else "#ffffff"
-            parts.append(f"<tr bgcolor='{shade}'><td>{esc(s.name)}</td><td style='color:#4a5d68'>{esc(s.formula)}</td>"
-                         f"<td align='right'><b>{esc(s.shown())}</b></td></tr>")
+            parts.append(f"<tr bgcolor='{shade}'><td>{esc(tr(s.name))}</td><td style='color:#4a5d68' dir='ltr' align='{"right" if Language.arabic else "left"}'>{esc(tr(s.formula))}</td>"
+                         f"<td align='{side}' dir='ltr'><b>{esc(tr(s.shown()))}</b></td></tr>")
         parts.append("</table>")
-        parts += [f"<p style='color:#4a5d68'>{esc(n)}</p>" for n in self.result.notes]
+        parts += [f"<p style='color:#4a5d68'>{esc(tr(n))}</p>" for n in self.result.notes]
         if self.calc.reference:
-            parts.append(f"<p style='color:#4a5d68'>Reference: {esc(self.calc.reference)}</p>")
-        return "".join(parts)
+            parts.append(f"<p style='color:#4a5d68'>{tr("Reference")}: {esc(self.calc.reference)}</p>")
+        return "".join(parts) + "</div>"
 
     def export(self) -> None:
         if not self.result:
@@ -263,8 +285,9 @@ class MainWindow(QMainWindow):
 
 
 def launch(title: str, calculators: list[Calculator], **look) -> int:
-    """Open the app. `--shots DIR` saves the home screen and one picture per calculator, then exits."""
+    """Open the app. `--arabic` starts it in Arabic. `--shots DIR` saves the home screen and one picture per calculator, then exits."""
     app = QApplication(sys.argv)
+    Language.arabic = "--arabic" in sys.argv or "--shots" not in sys.argv and QSettings("Abdallah Soliman", "calcsheet").value("language") == "ar"
     window = MainWindow(title, calculators, **look)
     if "--shots" in sys.argv:
         folder = Path(sys.argv[sys.argv.index("--shots") + 1])

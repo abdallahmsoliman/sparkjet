@@ -22,6 +22,7 @@ See how fast you can cut and how hot the metal gets, before you waste any. Spark
 - See the melted zone around a moving laser
 - Estimate how fast EDM removes metal
 - Estimate the speed and power of a waterjet
+- Use it in English or in Arabic
 
 ## Start it
 
@@ -58,7 +59,7 @@ The idea, the design and the rest of the code are mine.
 
 ## How I checked it
 
-19 automatic tests pass. Several compare the app with solved examples from a manufacturing course.
+32 automatic tests pass. Several compare the app with solved examples from a manufacturing course.
 
 To run the tests yourself:
 
@@ -96,6 +97,7 @@ Constant material properties. Cutting speed is an upper bound because conduction
 | Path | Contents |
 |---|---|
 | `code/manufacturing.py` | the six process models |
+| `code/arabic.py` | the Arabic words |
 | `code/calcsheet/` | shared inputs, checks, reports and window |
 | `code/tests/` | tests |
 | `assets/` | screenshots and worked examples |
@@ -110,6 +112,22 @@ Constant material properties. Cutting speed is an upper bound because conduction
 - Bernoulli and momentum balance
 
 </details>
+
+<div dir="rtl">
+
+## بالعربية
+
+اعرف سرعة القطع وحرارة المعدن قبل أن تهدر أي قطعة. ويخبرك SparkJet أيضًا متى لا تثق بإجابته.
+
+- شاهد كيف يسخّن الليزر المعدن ثم يبرد
+- قدّر سرعة القطع
+- اعرف أي ليزر يناسب أي معدن
+- شاهد منطقة الانصهار حول ليزر متحرك
+- قدّر سرعة إزالة المعدن بالشرارة
+- قدّر سرعة نفث الماء وقدرته
+- استخدمه بالإنجليزية أو بالعربية
+
+</div>
 
 ## License
 
