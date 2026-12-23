@@ -5,7 +5,7 @@ import pytest
 from matplotlib.figure import Figure
 
 import manufacturing as mf
-from calcsheet import to_markdown
+from calcsheet import InputError, to_markdown
 
 CALCS = {c.name: c for c in mf.CALCULATORS}
 
@@ -100,3 +100,47 @@ def test_flat_light_in_the_plane_goes_in_better():
     n, k = mf.OPTICAL["Iron and steel"][3]
     assert mf.absorbed(n, k, 85, "P, in the plane") > 5 * mf.absorbed(n, k, 0) > mf.absorbed(n, k, 85, "S, across the plane")
     assert all(0 < mf.absorbed(n, k, a) < 1 for a in range(0, 90, 5))
+
+
+CUTS = CALCS["Learn from my cuts"]
+
+
+def ideal(h):
+    return 60 * mf.cutting_speed(2000, 0.4, 0.21e-3, h * 1e-3, mf.MATERIALS["Mild steel"], 0)
+
+
+def test_cuts_that_follow_a_rule_give_the_rule_back():
+    text = "\n".join(f"{h} {ideal(h) * 0.5 * h**-0.2}" for h in (1, 2, 4, 8))
+    d = CUTS.run(cuts=text, thickness=3).data
+    assert d["middle"] == pytest.approx(ideal(3) * 0.5 * 3**-0.2, rel=1e-6) and d["low"] < d["middle"] < d["high"]
+
+
+def test_three_cuts_of_one_sheet_use_the_average_share():
+    d = CUTS.run(cuts=f"4 {ideal(4) * 0.5}\n4 {ideal(4) * 0.5}\n4 {ideal(4) * 0.5}", thickness=6).data
+    assert d["middle"] == pytest.approx(ideal(6) * 0.5)
+
+
+def test_range_holds_about_nine_of_ten_new_cuts():
+    rng, inside = np.random.default_rng(3), 0
+    for _ in range(400):
+        noisy = lambda h: ideal(h) * 0.5 * math.exp(rng.normal(0, 0.1))
+        d = CUTS.run(cuts="\n".join(f"{h} {noisy(h)}" for h in (2, 3, 4, 6, 8)), thickness=5).data
+        inside += d["low"] <= noisy(5) <= d["high"]
+    assert 0.86 < inside / 400 < 0.94
+
+
+def test_warns_outside_the_cuts_and_for_impossible_cuts():
+    ok = lambda **k: {c.name: c.ok for c in CUTS.run(**k).checks}
+    assert not ok(thickness=20)["Thickness is inside your cuts"]
+    assert not ok(cuts=f"2 {2 * ideal(2)}\n3 {2 * ideal(3)}\n4 {2 * ideal(4)}")["Your cuts are possible"]
+
+
+@pytest.mark.parametrize("text", ["2 3\n3 2", "2 3 4\n1 1\n2 2", "a b", "0 3\n1 2\n3 4"])
+def test_bad_cuts_are_refused(text):
+    with pytest.raises(InputError):
+        CUTS.run(cuts=text)
+
+
+def test_estimates_say_that_they_are_estimates():
+    for c in CALCS.values():
+        assert (c is CUTS) != any("estimate from physics" in n for n in c.run().notes), c.name

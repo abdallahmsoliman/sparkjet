@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 
 WORDS: dict[str, str] = {
-    "Home": "الرئيسية", "Export report": "احفظ التقرير", "Reference": "المرجع", "PASS": "ناجح", "FAIL": "غير ناجح", "unlimited": "غير محدود", "no damage": "بلا ضرر", "cycles": "دورة", "hours": "ساعة", "steps": "خطوة",
+    "Home": "الرئيسية", "Export report": "احفظ التقرير", "Save": "حفظ", "Open": "فتح", "This file is not a saved case of this app.": "هذا الملف ليس حالة محفوظة من هذا التطبيق.", "Reference": "المرجع", "PASS": "ناجح", "FAIL": "غير ناجح", "unlimited": "غير محدود", "no damage": "بلا ضرر", "cycles": "دورة", "hours": "ساعة", "steps": "خطوة",
     "Correct the input named on the left to see results.": "صحّح القيمة المذكورة لترى النتائج.", "These inputs have no finite solution.": "لا يوجد حل محدود لهذه القيم.", "This calculation has no diagram.": "لا يوجد رسم لهذا الحساب.",
     "Material": "المادة", "Mass": "الكتلة", "Length": "الطول", "Step": "الخطوة", "Limit": "الحد", "Time [s]": "الزمن [s]", "Position [m]": "الموضع [m]",
 }

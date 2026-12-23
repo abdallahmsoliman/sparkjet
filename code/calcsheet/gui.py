@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import json
 import sys
 from pathlib import Path
 
@@ -149,12 +150,17 @@ class MainWindow(QMainWindow):
             label.setObjectName(name)
             label.setWordWrap(True)
         self.form_scroll = QScrollArea(widgetResizable=True)
-        export = QPushButton(tr("Export report"))
-        export.clicked.connect(self.export)
+        buttons = QWidget(objectName="panel")
+        line = QHBoxLayout(buttons)
+        line.setContentsMargins(0, 0, 0, 0)
+        for text, action in (("Export report", self.export), ("Save", self.save_case), ("Open", self.open_case)):
+            button = QPushButton(tr(text))
+            button.clicked.connect(lambda _=False, a=action: a())
+            line.addWidget(button)
         middle = QWidget(objectName="panel")
         column = QVBoxLayout(middle)
         column.setContentsMargins(20, 18, 14, 16)
-        for widget in (self.title, self.summary, self.form_scroll, self.error, export):
+        for widget in (self.title, self.summary, self.form_scroll, self.error, buttons):
             column.addWidget(widget, 1 if widget is self.form_scroll else 0)
 
         self.figure = Figure(layout="constrained", facecolor="white")
@@ -219,14 +225,19 @@ class MainWindow(QMainWindow):
             elif f.kind == "text":
                 widget = QPlainTextEdit(str(f.default).strip())
                 widget.setLayoutDirection(Qt.LeftToRight)
-                widget.setMinimumHeight(210)
+                widget.setMinimumHeight(210) if "\n" in str(f.default).strip() else widget.setFixedHeight(64)
                 widget.textChanged.connect(self.timer.start)
             else:
                 widget = QLineEdit(f"{f.default:g}")
                 widget.textChanged.connect(lambda _: self.timer.start())
             widget.setAccessibleName(tr(f.label))
             self.widgets[f.key] = widget
-            form.addRow(f"{tr(f.label)} [{f.unit}]" if f.unit else tr(f.label), widget)
+            label = f"{tr(f.label)} [{f.unit}]" if f.unit else tr(f.label)
+            if f.kind == "text":                    # the full width, so that lines do not break
+                form.addRow(QLabel(label))
+                form.addRow(widget)
+            else:
+                form.addRow(label, widget)
         self.form_scroll.setWidget(page)
         self.solve()
 
@@ -272,6 +283,34 @@ class MainWindow(QMainWindow):
         if self.calc.reference:
             parts.append(f"<p style='color:#4a5d68'>{tr("Reference")}: {esc(self.calc.reference)}</p>")
         return "".join(parts) + "</div>"
+
+    def save_case(self, name: str = "") -> None:
+        """Keep the inputs in a small file, so the same case can be opened again."""
+        name = name or QFileDialog.getSaveFileName(self, tr("Save"), f"{self.calc.name}.json", "JSON (*.json)")[0]
+        if name:
+            Path(name).write_text(json.dumps({"app": self.start[0], "tool": self.calc.name, "inputs": self.raw()}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    def open_case(self, name: str = "") -> None:
+        name = name or QFileDialog.getOpenFileName(self, tr("Open"), "", "JSON (*.json)")[0]
+        if not name:
+            return
+        try:
+            case = json.loads(Path(name).read_text(encoding="utf-8"))
+            index = [c.name for c in self.calculators].index(case["tool"])
+            inputs = {k: str(v) for k, v in case["inputs"].items()}
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            self.error.setText(tr("This file is not a saved case of this app."))
+            return
+        self.select(index)
+        for key, value in inputs.items():
+            widget = self.widgets.get(key)
+            if isinstance(widget, QComboBox):
+                widget.setCurrentIndex(max(0, widget.findData(value)))
+            elif isinstance(widget, QPlainTextEdit):
+                widget.setPlainText(value)
+            elif widget:
+                widget.setText(value)
+        self.solve()
 
     def export(self) -> None:
         if not self.result:

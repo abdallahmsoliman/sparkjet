@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import brentq
 from scipy.special import erfc
+from scipy.stats import t as student
 
 from calcsheet import Calculator, Field, InputError, Result
 
@@ -166,6 +167,91 @@ def laser_cutting(material, delivery, power, absorb, thickness, vapour, waveleng
     return r
 
 
+def read_cuts(text):
+    """Lines of `thickness speed`, in mm and m/min."""
+    cuts = []
+    for number, line in enumerate(text.splitlines(), 1):
+        words = line.split("#")[0].split()
+        if not words:
+            continue
+        try:
+            h, v = (float(w.replace(",", ".")) for w in words)
+        except ValueError:
+            raise InputError(f"Line {number}: write the thickness and the speed, for example 4 3.2") from None
+        if not (0 < h < 1e4 and 0 < v < 1e4):
+            raise InputError(f"Line {number}: thickness and speed must be greater than 0.")
+        cuts.append((h, v))
+    if len(cuts) < 3:
+        raise InputError("Write at least 3 cuts.")
+    return np.array(cuts)
+
+
+def learn(cuts, limit):
+    """Fit real speed / ideal speed = c·h^b. Returns a function that gives the low, middle and high speed, and b."""
+    h, share = np.log(cuts[:, 0]), np.log(cuts[:, 1] / limit(cuts[:, 0]))
+    slope = len(np.unique(cuts[:, 0])) >= 3 and len(cuts) >= 4              # a trend needs enough different sheets
+    a = np.column_stack([np.ones(len(h)), h]) if slope else np.ones((len(h), 1))
+    c = np.linalg.lstsq(a, share, rcond=None)[0]
+    free = len(h) - a.shape[1]
+    scatter = max(math.sqrt(float(np.sum((share - a @ c)**2)) / free), 0.03)          # nobody measures a cut better than about 3 %
+    inverse, wide = np.linalg.inv(a.T @ a), float(student.ppf(0.95, free))
+
+    def speed(thickness):
+        x = np.array([1.0, math.log(thickness)][:a.shape[1]])
+        middle = float(x @ c) + math.log(limit(thickness))
+        spread = wide * scatter * math.sqrt(1 + float(x @ inverse @ x))
+        return tuple(math.exp(middle + d) for d in (-spread, 0, spread))
+    return speed, float(c[1]) if slope else 0.0
+
+
+def own_cuts(cuts, material, power, absorb, kerf, thickness):
+    m, example = MATERIALS[material], cuts.strip() == CUTS.strip()
+    data = read_cuts(cuts)
+    limit = lambda h: 60 * cutting_speed(power, absorb / 100, kerf * 1e-3, np.asarray(h) * 1e-3, m, 0)       # m/min
+    speed, trend = learn(data, limit)
+    low, middle, high = speed(thickness)
+    share = data[:, 1] / limit(data[:, 0])
+    r = Result(data={"low": low, "middle": middle, "high": high, "share": share})
+    r.step("Your cuts", "lines that were read", str(len(data)))
+    r.step("Fastest possible in theory", "A·P / (w·h·ρ·energy)", float(limit(thickness)), "m/min")
+    r.step("Your machine reaches", "real speed / theory, average of your cuts", 100 * float(share.mean()), "%")
+    r.step("Start with this speed", "from your cuts", middle, "m/min")
+    r.step("Probable range", "90 % of new cuts should be inside", f"{low:.3g} to {high:.3g}", "m/min")
+    r.step("Test these speeds", "five trial cuts, slow to fast", ", ".join(f"{v:.3g}" for v in np.linspace(low, high, 5)), "m/min")
+    a, b = data[:, 0].min(), data[:, 0].max()
+    r.check("Thickness is inside your cuts", a <= thickness <= b, f"{thickness:g} mm, your cuts go from {a:g} to {b:g} mm")
+    r.check("Range is narrow enough to use", high / low < 2, f"the highest speed is {high / low:.2f} times the lowest; more trial cuts make it narrower")
+    r.check("Your cuts are possible", share.max() <= 1, f"the fastest one reaches {100 * share.max():.0f} % of the theory" + ("" if share.max() <= 1 else ". Check power, absorption and kerf"))
+    if example:
+        r.notes.append("These cuts are an example, not from a real machine. Write your own.")
+    r.notes.append("Only for the same machine, gas, focus and quality as your cuts. Write a cut only when the quality was good.")
+
+    def plot(fig):
+        ax = fig.add_subplot()
+        h = np.linspace(0.7 * min(a, thickness), 1.2 * max(b, thickness), 80)
+        band = np.array([speed(x) for x in h])
+        ax.plot(h, limit(h), ":", color=INK, label="Fastest possible in theory")
+        ax.fill_between(h, band[:, 0], band[:, 2], color=BLUE, alpha=0.15, label="Probable range")
+        ax.plot(h, band[:, 1], color=BLUE, lw=2.5)
+        ax.scatter(data[:, 0], data[:, 1], color=INK, zorder=3, label="Your cuts")
+        ax.scatter([thickness], [middle], color=RED, s=60, zorder=4)
+        ax.set(xlabel="Thickness [mm]", ylabel="Speed [m/min]", yscale="log")
+        ax.legend()
+        ax.grid(alpha=0.25, which="both")
+    r.plot = plot
+    return r
+
+
+CUTS = """
+# thickness [mm]   speed [m/min]
+2 6.1
+3 3.7
+4 2.5
+6 1.45
+8 0.95
+"""
+
+
 def rosenthal(xi, r, power, k, alpha, v):
     """Temperature rise around a point source moving at v on a thick plate."""
     return power / (2 * math.pi * k * r) * np.exp(-v * (r + xi) / (2 * alpha))
@@ -268,12 +354,21 @@ def waterjet(pressure, orifice, cd, cv, psi, abrasive, efficiency, feed, path):
     return r
 
 
+def estimate(solve):
+    """The answer of a formula, not of a machine. The result says so."""
+    def labelled(**inputs):
+        r = solve(**inputs)
+        r.notes.insert(0, "Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.")
+        return r
+    return labelled
+
+
 F = Field
 CALCULATORS = [
     Calculator("Laser surface heating", "Laser", "How long must the beam stay on to reach a hardening temperature?",
                (MATERIAL, F("power", "Laser power", "W", 6000, above=0), F("absorb", "Absorption", "%", 20, above=0, maximum=100),
                 F("spot", "Square spot side", "mm", 20, above=0), F("target", "Target surface temperature", "°C", 900), F("t0", "Starting temperature", "°C", 25),
-                F("thickness", "Part thickness", "mm", 50, above=0)), laser_heating, "Carslaw and Jaeger, constant flux on a half-space."),
+                F("thickness", "Part thickness", "mm", 50, above=0)), estimate(laser_heating), "Carslaw and Jaeger, constant flux on a half-space."),
     Calculator("Laser cutting", "Laser", "Compare beam deliveries and estimate the fastest possible melt-and-blow cut.",
                (MATERIAL, F("delivery", "Beam delivery", default="Fibre", choices=("Fibre", "Free beam"), kind="choice"),
                 F("power", "Laser power", "W", 2000, above=0), F("absorb", "Absorption", "%", 40, above=0, maximum=100), F("thickness", "Sheet thickness", "mm", 4, above=0),
@@ -281,26 +376,30 @@ CALCULATORS = [
                 F("m2", "Beam quality M², free beam", "", 4, minimum=1), F("beam", "Beam diameter at lens, free beam", "mm", 40, above=0),
                 F("fibre", "Fibre diameter", "µm", 100, above=0), F("collimator", "Collimator focal length", "mm", 60, above=0),
                 F("focal", "Focusing lens focal length", "mm", 125, above=0), F("length", "Cut length", "m", 10, minimum=0)),
-               laser_cutting, "Lumped heat capacity model; Steen and Mazumder, Laser Material Processing."),
+               estimate(laser_cutting), "Lumped heat capacity model; Steen and Mazumder, Laser Material Processing."),
+    Calculator("Learn from my cuts", "Laser", "Write a few cuts that you really made. Get a starting speed and a range for the next sheet.",
+               (F("cuts", "Your good cuts: thickness [mm], speed [m/min]", default=CUTS, kind="text"), MATERIAL, F("power", "Laser power", "W", 2000, above=0), F("absorb", "Absorption", "%", 40, above=0, maximum=100),
+                F("kerf", "Width of the cut", "mm", 0.21, above=0), F("thickness", "Next sheet thickness", "mm", 5, above=0)),
+               own_cuts, "Heat balance of the cut, corrected with a least-squares fit of your own cuts."),
     Calculator("Light the metal takes", "Laser", "Which laser fits which metal? See how much light goes in and how much comes back.",
                (F("metal", "Metal", default="Copper", choices=tuple(OPTICAL), kind="choice"), F("laser", "Laser", default="Fibre, 1.07 µm", choices=tuple(LASERS), kind="choice"),
                 F("angle", "Angle from the vertical", "deg", 0, minimum=0, maximum=89), F("light", "Polarisation", default="Mixed", choices=("Mixed", "P, in the plane", "S, across the plane"), kind="choice"),
-                F("power", "Laser power", "W", 2000, above=0)), light_taken, "Fresnel equations; optical constants from refractiveindex.info (CC0)."),
+                F("power", "Laser power", "W", 2000, above=0)), estimate(light_taken), "Fresnel equations; optical constants from refractiveindex.info (CC0)."),
     Calculator("Moving heat source", "Laser", "Melt pool size and temperature map of a conduction weld.",
                (MATERIAL, F("power", "Source power", "W", 1500, above=0), F("absorb", "Absorption", "%", 40, above=0, maximum=100),
                 F("speed", "Travel speed", "mm/s", 10, above=0), F("t0", "Preheat temperature", "°C", 25), F("thickness", "Plate thickness", "mm", 10, above=0)),
-               weld_pool, "Rosenthal thick-plate solution."),
+               estimate(weld_pool), "Rosenthal thick-plate solution."),
     Calculator("EDM removal rate", "Non-conventional", "Pulse energy, removal rate and time for die-sinking EDM.",
                (F("voltage", "Discharge voltage", "V", 25, above=0), F("current", "Discharge current", "A", 30, above=0),
                 F("fraction", "Power fraction at the workpiece F_c", "", 0.183, above=0, maximum=1), F("t_on", "Pulse on-time", "µs", 110, above=0),
                 F("t_off", "Pulse off-time", "µs", 150, minimum=0), F("rho", "Density", "kg/m³", 7545, above=0),
                 F("enthalpy", "Erosion enthalpy h_ef", "MJ/kg", 4.488, above=0), F("erosion", "Erosion efficiency W_s", "", 0.5, above=0, maximum=1),
                 F("volume", "Volume to remove", "mm³", 5000, above=0), F("availability", "Machine availability", "%", 40, above=0, maximum=100)),
-               edm, "Energy balance of spark erosion."),
+               estimate(edm), "Energy balance of spark erosion."),
     Calculator("Abrasive waterjet", "Non-conventional", "Jet speed, water flow, pump power and abrasive use.",
                (F("pressure", "Water pressure", "MPa", 380, above=0), F("orifice", "Orifice diameter", "mm", 0.33, above=0),
                 F("cd", "Discharge coefficient", "", 0.65, above=0, maximum=1), F("cv", "Velocity coefficient", "", 0.98, above=0, maximum=1),
                 F("psi", "Compressibility coefficient ψ", "", 0.97, above=0, maximum=1), F("abrasive", "Abrasive flow", "kg/min", 0.35, minimum=0),
                 F("efficiency", "Pump efficiency", "", 0.8, above=0, maximum=1), F("feed", "Feed rate", "mm/min", 200, above=0),
-                F("path", "Cut length", "m", 2, minimum=0)), waterjet, "Bernoulli and momentum balance."),
+                F("path", "Cut length", "m", 2, minimum=0)), estimate(waterjet), "Bernoulli and momentum balance."),
 ]

@@ -37,6 +37,7 @@ How long must the beam stay on to reach a hardening temperature?
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - One-dimensional half-space, constant properties, uniform beam wider than the heated depth, no surface losses.
 
 Reference: Carslaw and Jaeger, constant flux on a half-space.
@@ -77,9 +78,51 @@ Compare beam deliveries and estimate the fastest possible melt-and-blow cut.
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - Kerf is taken equal to the spot and conduction losses are ignored, so real speeds are lower. Use the result to compare set-ups, not to program a machine.
 
 Reference: Lumped heat capacity model; Steen and Mazumder, Laser Material Processing.
+
+## Learn from my cuts
+
+![Learn from my cuts](learn-from-my-cuts.png)
+
+Write a few cuts that you really made. Get a starting speed and a range for the next sheet.
+
+### Inputs
+
+| Input | Value |
+|---|---|
+| Your good cuts: thickness [mm], speed [m/min] | # thickness [mm]   speed [m/min]<br>2 6.1<br>3 3.7<br>4 2.5<br>6 1.45<br>8 0.95  |
+| Material | Mild steel  |
+| Laser power | 2000 W |
+| Absorption | 40 % |
+| Width of the cut | 0.21 mm |
+| Next sheet thickness | 5 mm |
+
+### Calculation
+
+| Quantity | Formula | Result |
+|---|---|---|
+| Your cuts | lines that were read | 5 |
+| Fastest possible in theory | A·P / (w·h·ρ·energy) | 6.2389 m/min |
+| Your machine reaches | real speed / theory, average of your cuts | 31.801 % |
+| Start with this speed | from your cuts | 1.8273 m/min |
+| Probable range | 90 % of new cuts should be inside | 1.69 to 1.98 m/min |
+| Test these speeds | five trial cuts, slow to fast | 1.69, 1.76, 1.83, 1.9, 1.98 m/min |
+
+### Checks
+
+- **PASS** Thickness is inside your cuts: 5 mm, your cuts go from 2 to 8 mm
+- **PASS** Range is narrow enough to use: the highest speed is 1.17 times the lowest; more trial cuts make it narrower
+- **PASS** Your cuts are possible: the fastest one reaches 39 % of the theory
+
+### Assumptions and notes
+
+- These cuts are an example, not from a real machine. Write your own.
+- Only for the same machine, gas, focus and quality as your cuts. Write a cut only when the quality was good.
+
+Reference: Heat balance of the cut, corrected with a least-squares fit of your own cuts.
 
 ## Light the metal takes
 
@@ -115,6 +158,7 @@ Which laser fits which metal? See how much light goes in and how much comes back
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - Clean, flat, thick metal at room temperature. Oxide, rough surfaces, melting and a keyhole take much more light, so a real cut starts badly and then becomes better.
 
 Reference: Fresnel equations; optical constants from refractiveindex.info (CC0).
@@ -153,6 +197,7 @@ Melt pool size and temperature map of a conduction weld.
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - Rosenthal point source: conduction only, constant properties, no latent heat. It does not describe keyhole welding.
 
 Reference: Rosenthal thick-plate solution.
@@ -192,6 +237,7 @@ Pulse energy, removal rate and time for die-sinking EDM.
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - Energy balance at the workpiece. W_s = 1 is the ideal limit where all workpiece heat removes metal. Calibrate W_s with a trial cut before planning a job.
 
 Reference: Energy balance of spark erosion.
@@ -236,6 +282,7 @@ Jet speed, water flow, pump power and abrasive use.
 
 ### Assumptions and notes
 
+- Kind of answer: an estimate from physics. It was not measured on a machine, so test it on a spare piece first.
 - Momentum balance in the mixing tube with air mass and incoming abrasive speed neglected.
 
 Reference: Bernoulli and momentum balance.
