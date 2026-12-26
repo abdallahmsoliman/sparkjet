@@ -43,13 +43,22 @@ python app.py
 
 | Tool | Use it to |
 |---|---|
-| [Laser surface heating](assets/worked-examples.md#laser-surface-heating) | How long must the beam stay on to reach a hardening temperature? |
-| [Laser cutting](assets/worked-examples.md#laser-cutting) | Compare beam deliveries and estimate the fastest possible melt-and-blow cut. |
-| [Learn from my cuts](assets/worked-examples.md#learn-from-my-cuts) | Write a few cuts that you really made. Get a starting speed and a range for the next sheet. |
-| [Light the metal takes](assets/worked-examples.md#light-the-metal-takes) | Which laser fits which metal? See how much light goes in and how much comes back. |
-| [Moving heat source](assets/worked-examples.md#moving-heat-source) | Melt pool size and temperature map of a conduction weld. |
-| [EDM removal rate](assets/worked-examples.md#edm-removal-rate) | Pulse energy, removal rate and time for die-sinking EDM. |
-| [Abrasive waterjet](assets/worked-examples.md#abrasive-waterjet) | Jet speed, water flow, pump power and abrasive use. |
+| [Laser surface heating](docs/worked-examples.md#laser-surface-heating) | How long must the beam stay on to reach a hardening temperature? |
+| [Laser cutting](docs/worked-examples.md#laser-cutting) | Compare beam deliveries and estimate the fastest possible melt-and-blow cut. |
+| [Learn from my cuts](docs/worked-examples.md#learn-from-my-cuts) | Write a few cuts that you really made. Get a starting speed and a range for the next sheet. |
+| [Light the metal takes](docs/worked-examples.md#light-the-metal-takes) | Which laser fits which metal? See how much light goes in and how much comes back. |
+| [Moving heat source](docs/worked-examples.md#moving-heat-source) | Melt pool size and temperature map of a conduction weld. |
+| [EDM removal rate](docs/worked-examples.md#edm-removal-rate) | Pulse energy, removal rate and time for die-sinking EDM. |
+| [Abrasive waterjet](docs/worked-examples.md#abrasive-waterjet) | Jet speed, water flow, pump power and abrasive use. |
+
+## In this repository
+
+| Folder | What is inside |
+|---|---|
+| [code](code/) | The app |
+| [tests](tests/) | The automatic tests |
+| [docs](docs/) | Worked examples with pictures |
+| [assets](assets/) | The pictures |
 
 ## Built on
 
@@ -64,10 +73,11 @@ The idea, the design and the rest of the code are mine.
 
 45 automatic tests pass. Several compare the app with solved examples from a manufacturing course.
 
-To run the tests yourself:
+To run the tests yourself, go back to the main folder:
 
 ```
-pytest
+cd ..
+pytest tests
 ```
 
 ## What is missing
@@ -103,8 +113,9 @@ Constant material properties. Cutting speed is an upper bound because conduction
 | `code/manufacturing.py` | the process models |
 | `code/arabic.py` | the Arabic words |
 | `code/calcsheet/` | shared inputs, checks, reports and window |
-| `code/tests/` | tests |
-| `assets/` | screenshots and worked examples |
+| `tests/` | tests |
+| `docs/` | worked examples |
+| `assets/` | screenshots |
 
 ### References
 

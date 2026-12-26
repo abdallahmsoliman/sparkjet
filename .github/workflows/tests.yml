@@ -19,5 +19,5 @@ jobs:
           cache-dependency-path: code/requirements.txt
       - run: pip install -r requirements.txt
         working-directory: code
-      - run: pytest -q
-        working-directory: code
+      - run: pytest -q tests
+

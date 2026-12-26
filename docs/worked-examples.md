@@ -4,7 +4,7 @@ Each calculator run with its starting values. The app's **Export report** button
 
 ## Laser surface heating
 
-![Laser surface heating](laser-surface-heating.png)
+![Laser surface heating](../assets/laser-surface-heating.png)
 
 How long must the beam stay on to reach a hardening temperature?
 
@@ -44,7 +44,7 @@ Reference: Carslaw and Jaeger, constant flux on a half-space.
 
 ## Laser cutting
 
-![Laser cutting](laser-cutting.png)
+![Laser cutting](../assets/laser-cutting.png)
 
 Compare beam deliveries and estimate the fastest possible melt-and-blow cut.
 
@@ -85,7 +85,7 @@ Reference: Lumped heat capacity model; Steen and Mazumder, Laser Material Proces
 
 ## Learn from my cuts
 
-![Learn from my cuts](learn-from-my-cuts.png)
+![Learn from my cuts](../assets/learn-from-my-cuts.png)
 
 Write a few cuts that you really made. Get a starting speed and a range for the next sheet.
 
@@ -126,7 +126,7 @@ Reference: Heat balance of the cut, corrected with a least-squares fit of your o
 
 ## Light the metal takes
 
-![Light the metal takes](light-the-metal-takes.png)
+![Light the metal takes](../assets/light-the-metal-takes.png)
 
 Which laser fits which metal? See how much light goes in and how much comes back.
 
@@ -165,7 +165,7 @@ Reference: Fresnel equations; optical constants from refractiveindex.info (CC0).
 
 ## Moving heat source
 
-![Moving heat source](moving-heat-source.png)
+![Moving heat source](../assets/moving-heat-source.png)
 
 Melt pool size and temperature map of a conduction weld.
 
@@ -204,7 +204,7 @@ Reference: Rosenthal thick-plate solution.
 
 ## EDM removal rate
 
-![EDM removal rate](edm-removal-rate.png)
+![EDM removal rate](../assets/edm-removal-rate.png)
 
 Pulse energy, removal rate and time for die-sinking EDM.
 
@@ -244,7 +244,7 @@ Reference: Energy balance of spark erosion.
 
 ## Abrasive waterjet
 
-![Abrasive waterjet](abrasive-waterjet.png)
+![Abrasive waterjet](../assets/abrasive-waterjet.png)
 
 Jet speed, water flow, pump power and abrasive use.
 
