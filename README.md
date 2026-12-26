@@ -1,6 +1,6 @@
 # SparkJet
 
-[![Tests](https://github.com/EdroSoli/sparkjet/actions/workflows/tests.yml/badge.svg)](https://github.com/EdroSoli/sparkjet/actions/workflows/tests.yml)
+[![Tests](https://github.com/abdallahmsoliman/sparkjet/actions/workflows/tests.yml/badge.svg)](https://github.com/abdallahmsoliman/sparkjet/actions/workflows/tests.yml)
 
 **For engineers who cut metal with lasers, sparks or water.**
 
@@ -31,7 +31,7 @@ See how fast you can cut and how hot the metal gets, before you waste any. Spark
 You need Python 3.12 or newer. On Windows:
 
 ```
-git clone https://github.com/EdroSoli/sparkjet.git
+git clone https://github.com/abdallahmsoliman/sparkjet.git
 cd sparkjet/code
 python -m venv .venv
 .venv\Scripts\activate
@@ -139,4 +139,4 @@ Constant material properties. Cutting speed is an upper bound because conduction
 
 MIT, see [LICENSE](LICENSE).
 
-Made by [Abdallah Soliman](https://edrosoli.github.io/) · [LinkedIn](https://www.linkedin.com/in/abdallah392)
+Made by [Abdallah Soliman](https://abdallahmsoliman.github.io/) · [LinkedIn](https://www.linkedin.com/in/abdallah392)
