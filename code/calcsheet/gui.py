@@ -215,6 +215,14 @@ class MainWindow(QMainWindow):
         page = QWidget(objectName="panel")
         form = QFormLayout(page)
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
+        if calc.examples:
+            self.examples = QComboBox()
+            self.examples.addItem(tr("Choose an example"))
+            for name, inputs in calc.examples:
+                self.examples.addItem(tr(name), inputs)
+            self.examples.setAccessibleName(tr("Ready examples"))
+            self.examples.activated.connect(self.use_example)
+            form.addRow(tr("Ready examples"), self.examples)
         for f in calc.fields:
             if f.kind == "choice":
                 widget = QComboBox()
@@ -302,6 +310,14 @@ class MainWindow(QMainWindow):
             self.error.setText(tr("This file is not a saved case of this app."))
             return
         self.select(index)
+        self.fill(inputs)
+
+    def use_example(self, number: int) -> None:
+        """Fill in a ready example. What it does not name goes back to the normal value."""
+        if number > 0:
+            self.fill({f.key: f"{f.default:g}" if f.kind == "number" else str(f.default).strip() for f in self.calc.fields} | self.examples.itemData(number))
+
+    def fill(self, inputs: dict[str, str]) -> None:
         for key, value in inputs.items():
             widget = self.widgets.get(key)
             if isinstance(widget, QComboBox):

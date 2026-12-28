@@ -86,6 +86,7 @@ class Calculator:
     fields: tuple[Field, ...]
     solve: Callable[..., Result]
     reference: str = ""
+    examples: tuple[tuple[str, dict[str, Any]], ...] = ()    # a name, and the inputs that are not the normal ones
 
     def run(self, **raw: Any) -> Result:
         known = {f.key for f in self.fields}
