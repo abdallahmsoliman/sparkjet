@@ -212,8 +212,12 @@ class MainWindow(QMainWindow):
         self.title.setText(tr(calc.name))
         self.summary.setText(tr(calc.summary))
         self.widgets = {}
-        page = QWidget(objectName="panel")
-        form = QFormLayout(page)
+        page, boxes = QWidget(objectName="panel"), QWidget(objectName="panel")
+        column = QVBoxLayout(page)                  # the boxes stay together at the top, and the empty place is below
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(boxes)
+        column.addStretch(1)
+        form = QFormLayout(boxes)
         form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         if calc.examples:
             self.examples = QComboBox()
